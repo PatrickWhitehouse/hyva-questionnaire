@@ -1,0 +1,28 @@
+<!--@subject New Questionnaire Submission: {{var questionnaire_id}} @-->
+<!--@vars
+{"var questionnaire_id":"Questionnaire Identifier",
+ "var customer_email":"Customer Email",
+ "var submission_date":"Submission Date",
+ "var responses":"Formatted Responses HTML"}
+@-->
+
+{{template config_path="design/email/header_template"}}
+
+<table>
+    <tr class="email-intro">
+        <td>
+            <h1 style="font-size: 20px; font-weight: bold; margin-bottom: 16px;">New Questionnaire Submission</h1>
+            <p style="margin-bottom: 8px;">A new submission was received for <strong>{{var questionnaire_id}}</strong>.</p>
+            <p style="margin-bottom: 4px;"><strong>Date:</strong> {{var submission_date}}</p>
+            <p style="margin-bottom: 16px;"><strong>Email:</strong> {{var customer_email}}</p>
+        </td>
+    </tr>
+    <tr class="email-information">
+        <td>
+            <h2 style="font-size: 18px; font-weight: bold; margin-bottom: 12px;">Responses</h2>
+            {{var responses|raw}}
+        </td>
+    </tr>
+</table>
+
+{{template config_path="design/email/footer_template"}}

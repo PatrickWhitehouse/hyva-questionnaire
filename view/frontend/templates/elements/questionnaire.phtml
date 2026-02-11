@@ -1,0 +1,309 @@
+<?php
+
+declare(strict_types=1);
+
+use Hyva\CmsLiveviewEditor\Block\Element;
+use Magento\Framework\Escaper;
+
+/** @var Element $block */
+/** @var Escaper $escaper */
+
+$title = $block->getData('title') ?: '';
+$identifier = $block->getData('questionnaire_identifier') ?: '';
+$submitText = $block->getData('submit_button_text') ?: 'Submit';
+$successMessage = $block->getData('success_message') ?: 'Thank you for your submission!';
+$accentColor = $block->getData('accent_color') ?: '#b0945f';
+$steps = $block->getData('children') ?: [];
+$stepCount = count($steps);
+$formId = 'questionnaire-' . uniqid();
+
+// Pre-process all steps and questions for Alpine.js initialisation
+$initFormData = [];
+$stepsMetadata = [];
+$requiredByStep = [];
+
+foreach ($steps as $stepIndex => $step) {
+    $questions = $step['children'] ?? [];
+    $stepMeta = [
+        'title' => $step['step_title'] ?? '',
+        'questions' => [],
+    ];
+    $stepRequired = [];
+
+    foreach ($questions as $qIndex => $question) {
+        $fieldName = 'q_' . $stepIndex . '_' . $qIndex;
+        $type = $question['question_type'] ?? 'text';
+        $required = !empty($question['is_required']);
+
+        $initFormData[$fieldName] = $type === 'checkbox' ? [] : '';
+
+        $stepMeta['questions'][] = [
+            'fieldName' => $fieldName,
+            'label' => $question['question_label'] ?? '',
+            'type' => $type,
+        ];
+
+        if ($required) {
+            $stepRequired[] = [
+                'fieldName' => $fieldName,
+                'type' => $type,
+            ];
+        }
+    }
+
+    $stepsMetadata[] = $stepMeta;
+    $requiredByStep[] = $stepRequired;
+}
+
+// Add built-in email to the last step's required fields
+if ($stepCount > 0) {
+    $requiredByStep[$stepCount - 1][] = [
+        'fieldName' => '_email',
+        'type' => 'email',
+    ];
+}
+?>
+<?php if ($stepCount > 0): ?>
+    <script>
+        function initQuestionnaire_<?= /** @noEscape */ str_replace('-', '_', $formId) ?>() {
+            return {
+                currentStep: 0,
+                totalSteps: <?= $stepCount ?>,
+                formData: <?= /** @noEscape */ json_encode($initFormData ?: new \stdClass()) ?>,
+                customerEmail: '',
+                submitting: false,
+                submitted: false,
+                errorMessage: '',
+                validationErrors: {},
+                stepsMetadata: <?= /** @noEscape */ json_encode($stepsMetadata) ?>,
+                requiredByStep: <?= /** @noEscape */ json_encode($requiredByStep) ?>,
+
+                get progressPercent() {
+                    return ((this.currentStep + 1) / this.totalSteps) * 100;
+                },
+
+                get isFirstStep() {
+                    return this.currentStep === 0;
+                },
+
+                get isLastStep() {
+                    return this.currentStep === this.totalSteps - 1;
+                },
+
+                validateCurrentStep() {
+                    this.validationErrors = {};
+                    const required = this.requiredByStep[this.currentStep] || [];
+                    let valid = true;
+
+                    for (const field of required) {
+                        if (field.fieldName === '_email') {
+                            if (!this.customerEmail || !this.customerEmail.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
+                                this.validationErrors['_email'] = true;
+                                valid = false;
+                            }
+
+                            continue;
+                        }
+
+                        const value = this.formData[field.fieldName];
+
+                        if (field.type === 'checkbox') {
+                            if (!value || value.length === 0) {
+                                this.validationErrors[field.fieldName] = true;
+                                valid = false;
+                            }
+                        } else if (!value || !value.toString().trim()) {
+                            this.validationErrors[field.fieldName] = true;
+                            valid = false;
+                        }
+                    }
+
+                    return valid;
+                },
+
+                nextStep() {
+                    if (this.validateCurrentStep()) {
+                        this.currentStep = Math.min(this.currentStep + 1, this.totalSteps - 1);
+                        this.$el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                },
+
+                prevStep() {
+                    this.validationErrors = {};
+                    this.currentStep = Math.max(this.currentStep - 1, 0);
+                    this.$el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                },
+
+                buildPayload() {
+                    const responses = [];
+
+                    for (const step of this.stepsMetadata) {
+                        const stepData = {
+                            step_title: step.title,
+                            questions: []
+                        };
+
+                        for (const q of step.questions) {
+                            let answer = this.formData[q.fieldName];
+
+                            if (Array.isArray(answer)) {
+                                answer = answer.join(', ');
+                            }
+
+                            stepData.questions.push({
+                                label: q.label,
+                                type: q.type,
+                                answer: answer || ''
+                            });
+                        }
+
+                        responses.push(stepData);
+                    }
+
+                    return responses;
+                },
+
+                async submitForm() {
+                    if (!this.validateCurrentStep()) return;
+
+                    this.submitting = true;
+                    this.errorMessage = '';
+
+                    try {
+                        const response = await fetch('/questionnaire/submit/index?form_key=' + hyva.getFormKey(), {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            body: JSON.stringify({
+                                form_key: hyva.getFormKey(),
+                                questionnaire_id: <?= /** @noEscape */ json_encode($identifier) ?>,
+                                customer_email: this.customerEmail,
+                                responses: this.buildPayload()
+                            })
+                        });
+
+                        const result = await response.json();
+
+                        if (result.success) {
+                            this.submitted = true;
+                        } else {
+                            this.errorMessage = result.message || 'An error occurred. Please try again.';
+                        }
+                    } catch (e) {
+                        this.errorMessage = 'An error occurred. Please try again.';
+                    } finally {
+                        this.submitting = false;
+                    }
+                }
+            };
+        }
+    </script>
+
+    <div <?= /** @noEscape */ $block->getEditorAttrs() ?>
+         id="<?= $escaper->escapeHtmlAttr($formId) ?>"
+         x-data="initQuestionnaire_<?= /** @noEscape */ str_replace('-', '_', $formId) ?>()"
+         class="max-w-2xl mx-auto py-8 px-4">
+
+        <!-- Title -->
+        <?php if ($title): ?>
+            <h2 class="text-2xl font-bold mb-6"><?= $escaper->escapeHtml($title) ?></h2>
+        <?php endif; ?>
+
+        <!-- Progress bar -->
+        <div class="mb-8" x-show="!submitted" x-cloak>
+            <div class="flex justify-between text-sm text-gray-500 mb-2">
+                <span>Step <span x-text="currentStep + 1"></span> of <?= $stepCount ?></span>
+                <span x-text="Math.round(progressPercent) + '%'"></span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300"
+                     style="background-color: <?= $escaper->escapeHtmlAttr($accentColor) ?>"
+                     :style="{ width: progressPercent + '%' }"></div>
+            </div>
+        </div>
+
+        <!-- Success message -->
+        <div x-show="submitted" x-cloak class="text-center py-12">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 mx-auto mb-4" viewBox="0 0 24 24" fill="none"
+                 stroke="<?= $escaper->escapeHtmlAttr($accentColor) ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <p class="text-lg"><?= $escaper->escapeHtml($successMessage) ?></p>
+        </div>
+
+        <!-- Error message -->
+        <div x-show="errorMessage" x-cloak
+             class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded"
+             x-text="errorMessage"></div>
+
+        <!-- Form -->
+        <form x-show="!submitted"
+              x-cloak
+              @submit.prevent="isLastStep ? submitForm() : nextStep()">
+
+            <!-- Steps -->
+            <?php foreach ($steps as $index => $stepData): ?>
+                <?php $stepData['step_index'] = $index; ?>
+                <div x-show="currentStep === <?= $index ?>"
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0 translate-x-4"
+                     x-transition:enter-end="opacity-100 translate-x-0">
+                    <?= $block->createChildHtml($stepData) ?>
+
+                    <?php if ($index === $stepCount - 1): ?>
+                        <!-- Built-in email field on last step -->
+                        <div class="mb-4">
+                            <label for="<?= $escaper->escapeHtmlAttr($formId) ?>-email"
+                                   class="block text-sm font-medium text-gray-700 mb-1">
+                                Email Address
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input type="email"
+                                   id="<?= $escaper->escapeHtmlAttr($formId) ?>-email"
+                                   x-model="customerEmail"
+                                   placeholder="your@email.com"
+                                   class="form-input w-full rounded border-gray-300"
+                                   :class="{ 'border-red-500': validationErrors['_email'] }"/>
+                            <p x-show="validationErrors['_email']"
+                               x-cloak
+                               class="mt-1 text-sm text-red-500">Please enter a valid email address.</p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+
+            <!-- Navigation -->
+            <div class="flex justify-between mt-8">
+                <button type="button"
+                        x-show="!isFirstStep"
+                        @click="prevStep()"
+                        class="px-6 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 transition-colors">
+                    Previous
+                </button>
+                <div x-show="isFirstStep"></div>
+
+                <button type="submit"
+                        x-show="!isLastStep"
+                        class="px-6 py-2 text-white rounded transition-colors"
+                        style="background-color: <?= $escaper->escapeHtmlAttr($accentColor) ?>">
+                    Next
+                </button>
+                <button type="submit"
+                        x-show="isLastStep"
+                        :disabled="submitting"
+                        class="px-6 py-2 text-white rounded transition-colors disabled:opacity-50"
+                        style="background-color: <?= $escaper->escapeHtmlAttr($accentColor) ?>">
+                    <span x-show="!submitting"><?= $escaper->escapeHtml($submitText) ?></span>
+                    <span x-show="submitting" x-cloak>Submitting...</span>
+                </button>
+            </div>
+        </form>
+    </div>
+<?php else: ?>
+    <?= /** @noEscape */ $block->renderEditorMessage([
+        'preview_message' => __('Add steps to the questionnaire to display content here.'),
+    ]) ?>
+<?php endif; ?>

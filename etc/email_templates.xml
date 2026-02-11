@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Email:etc/email_templates.xsd">
+    <template id="cd_questionnaire_email_template"
+              label="Questionnaire Submission Notification"
+              file="questionnaire_submission.html"
+              type="html"
+              module="Cascade_Questionnaire"
+              area="frontend"/>
+</config>

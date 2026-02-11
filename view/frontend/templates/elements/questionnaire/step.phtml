@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+use Hyva\CmsLiveviewEditor\Block\Element;
+use Magento\Framework\Escaper;
+
+/** @var Element $block */
+/** @var Escaper $escaper */
+
+$stepTitle = $block->getData('step_title') ?: '';
+$stepDescription = $block->getData('step_description') ?: '';
+$stepIndex = (int) $block->getData('step_index');
+$questions = $block->getData('children') ?: [];
+?>
+<div <?= /** @noEscape */ $block->getEditorAttrs() ?>>
+    <?php if ($stepTitle): ?>
+        <h3 class="text-xl font-semibold mb-2"><?= $escaper->escapeHtml($stepTitle) ?></h3>
+    <?php endif; ?>
+
+    <?php if ($stepDescription): ?>
+        <p class="text-gray-600 mb-6"><?= $escaper->escapeHtml($stepDescription) ?></p>
+    <?php endif; ?>
+
+    <?php foreach ($questions as $qIndex => $question):
+        $fieldName = 'q_' . $stepIndex . '_' . $qIndex;
+        $type = $question['question_type'] ?? 'text';
+        $label = $question['question_label'] ?? '';
+        $required = !empty($question['is_required']);
+        $placeholder = $question['placeholder'] ?? '';
+        $options = array_values(array_filter(
+            array_map('trim', explode("\n", $question['question_options'] ?? '')),
+        ));
+        $questionUid = $question['uid'] ?? null;
+    ?>
+        <div class="mb-4"
+             <?= /** @noEscape */ $block->getEditorAttrs('', $questionUid) ?>>
+            <label for="<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                   class="block text-sm font-medium text-gray-700 mb-1">
+                <?= $escaper->escapeHtml($label) ?>
+                <?php if ($required): ?>
+                    <span class="text-red-500">*</span>
+                <?php endif; ?>
+            </label>
+
+            <?php if ($type === 'text'): ?>
+                <input type="text"
+                       id="<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                       x-model="formData.<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                       placeholder="<?= $escaper->escapeHtmlAttr($placeholder) ?>"
+                       class="form-input w-full rounded border-gray-300"
+                       :class="{ 'border-red-500': validationErrors['<?= $escaper->escapeJs($fieldName) ?>'] }"/>
+
+            <?php elseif ($type === 'textarea'): ?>
+                <textarea id="<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                          x-model="formData.<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                          placeholder="<?= $escaper->escapeHtmlAttr($placeholder) ?>"
+                          rows="4"
+                          class="form-textarea w-full rounded border-gray-300"
+                          :class="{ 'border-red-500': validationErrors['<?= $escaper->escapeJs($fieldName) ?>'] }"></textarea>
+
+            <?php elseif ($type === 'select'): ?>
+                <select id="<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                        x-model="formData.<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                        class="form-select w-full rounded border-gray-300"
+                        :class="{ 'border-red-500': validationErrors['<?= $escaper->escapeJs($fieldName) ?>'] }">
+                    <option value="">-- Please Select --</option>
+                    <?php foreach ($options as $opt): ?>
+                        <option value="<?= $escaper->escapeHtmlAttr($opt) ?>">
+                            <?= $escaper->escapeHtml($opt) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+            <?php elseif ($type === 'radio'): ?>
+                <div class="space-y-2"
+                     :class="{ 'border-l-2 border-red-500 pl-2': validationErrors['<?= $escaper->escapeJs($fieldName) ?>'] }">
+                    <?php foreach ($options as $optIndex => $opt): ?>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio"
+                                   name="<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                                   value="<?= $escaper->escapeHtmlAttr($opt) ?>"
+                                   x-model="formData.<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                                   class="form-radio text-gray-700"/>
+                            <span class="text-sm"><?= $escaper->escapeHtml($opt) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+
+            <?php elseif ($type === 'checkbox'): ?>
+                <div class="space-y-2"
+                     :class="{ 'border-l-2 border-red-500 pl-2': validationErrors['<?= $escaper->escapeJs($fieldName) ?>'] }">
+                    <?php foreach ($options as $optIndex => $opt): ?>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox"
+                                   value="<?= $escaper->escapeHtmlAttr($opt) ?>"
+                                   x-model="formData.<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                                   class="form-checkbox text-gray-700"/>
+                            <span class="text-sm"><?= $escaper->escapeHtml($opt) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <p x-show="validationErrors['<?= $escaper->escapeJs($fieldName) ?>']"
+               x-cloak
+               class="mt-1 text-sm text-red-500">This field is required.</p>
+        </div>
+    <?php endforeach; ?>
+</div>

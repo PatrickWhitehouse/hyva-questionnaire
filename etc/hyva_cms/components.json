@@ -1,0 +1,129 @@
+{
+  "questionnaire": {
+    "label": "Questionnaire",
+    "category": "Cascade Development",
+    "icon": "Hyva_Theme::svg/lucide/clipboard-list.svg",
+    "template": "Cascade_Questionnaire::elements/questionnaire.phtml",
+    "children": {
+      "config": {
+        "accepts": [
+          "questionnaire_step"
+        ]
+      }
+    },
+    "content": {
+      "title": {
+        "type": "text",
+        "label": "Questionnaire Title",
+        "default_value": "Tell us about your project"
+      },
+      "questionnaire_identifier": {
+        "type": "text",
+        "label": "Questionnaire Identifier",
+        "attributes": {
+          "comment": "A unique identifier for this questionnaire (used in admin submissions). Use lowercase with hyphens, e.g. bathroom-consultation."
+        }
+      },
+      "submit_button_text": {
+        "type": "text",
+        "label": "Submit Button Text",
+        "default_value": "Submit"
+      },
+      "success_message": {
+        "type": "textarea",
+        "label": "Success Message",
+        "default_value": "Thank you for your submission! We will be in touch shortly."
+      }
+    },
+    "design": {
+      "accent_color": {
+        "type": "color",
+        "label": "Accent Colour",
+        "default_value": "#b0945f",
+        "attributes": {
+          "comment": "Used for the progress bar and active step indicator."
+        }
+      }
+    }
+  },
+  "questionnaire_step": {
+    "label": "Questionnaire Step",
+    "category": "Cascade Development",
+    "require_parent": true,
+    "template": "Cascade_Questionnaire::elements/questionnaire/step.phtml",
+    "children": {
+      "config": {
+        "accepts": [
+          "questionnaire_question"
+        ]
+      }
+    },
+    "content": {
+      "step_title": {
+        "type": "text",
+        "label": "Step Title",
+        "default_value": "Step Title"
+      },
+      "step_description": {
+        "type": "textarea",
+        "label": "Step Description"
+      }
+    }
+  },
+  "questionnaire_question": {
+    "label": "Questionnaire Question",
+    "category": "Cascade Development",
+    "require_parent": true,
+    "template": false,
+    "content": {
+      "question_label": {
+        "type": "text",
+        "label": "Question Label",
+        "default_value": "Your question here"
+      },
+      "question_type": {
+        "type": "select",
+        "label": "Question Type",
+        "default_value": "text",
+        "options": [
+          {
+            "label": "Text Input",
+            "value": "text"
+          },
+          {
+            "label": "Text Area",
+            "value": "textarea"
+          },
+          {
+            "label": "Select Dropdown",
+            "value": "select"
+          },
+          {
+            "label": "Radio Buttons",
+            "value": "radio"
+          },
+          {
+            "label": "Checkboxes",
+            "value": "checkbox"
+          }
+        ]
+      },
+      "question_options": {
+        "type": "textarea",
+        "label": "Options (one per line)",
+        "attributes": {
+          "comment": "For select, radio, and checkbox types. Enter one option per line."
+        }
+      },
+      "is_required": {
+        "type": "boolean",
+        "label": "Required",
+        "default_value": false
+      },
+      "placeholder": {
+        "type": "text",
+        "label": "Placeholder Text"
+      }
+    }
+  }
+}

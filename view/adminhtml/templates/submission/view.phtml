@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+use Cascade\Questionnaire\Block\Adminhtml\Submission\View;
+use Magento\Framework\Escaper;
+
+/** @var View $block */
+/** @var Escaper $escaper */
+
+$submission = $block->getSubmission();
+$responses = $block->getDecodedResponses();
+?>
+<?php if ($submission): ?>
+    <div class="admin__page-section">
+        <div class="admin__page-section-title">
+            <span class="title"><?= $escaper->escapeHtml(__('Submission Details')) ?></span>
+        </div>
+        <div class="admin__page-section-content">
+            <table class="admin__table-secondary">
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('ID')) ?></th>
+                    <td><?= $escaper->escapeHtml((string) $submission->getEntityId()) ?></td>
+                </tr>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Questionnaire')) ?></th>
+                    <td><?= $escaper->escapeHtml($submission->getQuestionnaireId()) ?></td>
+                </tr>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Customer Email')) ?></th>
+                    <td><?= $escaper->escapeHtml($submission->getCustomerEmail() ?: 'N/A') ?></td>
+                </tr>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Date')) ?></th>
+                    <td><?= $escaper->escapeHtml($submission->getCreatedAt()) ?></td>
+                </tr>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Store ID')) ?></th>
+                    <td><?= $escaper->escapeHtml((string) $submission->getStoreId()) ?></td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <?php if (!empty($responses)): ?>
+        <?php foreach ($responses as $step): ?>
+            <div class="admin__page-section">
+                <div class="admin__page-section-title">
+                    <span class="title"><?= $escaper->escapeHtml($step['step_title'] ?? 'Step') ?></span>
+                </div>
+                <div class="admin__page-section-content">
+                    <table class="admin__table-secondary">
+                        <?php foreach ($step['questions'] ?? [] as $question): ?>
+                            <tr>
+                                <th><?= $escaper->escapeHtml($question['label'] ?? '') ?></th>
+                                <td>
+                                    <?php $answer = $question['answer'] ?? ''; ?>
+                                    <?php if ($answer !== ''): ?>
+                                        <?= $escaper->escapeHtml($answer) ?>
+                                    <?php else: ?>
+                                        <em><?= $escaper->escapeHtml(__('No answer')) ?></em>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+
+    <div class="admin__page-section" style="margin-top: 20px;">
+        <button type="button"
+                class="action-default"
+                onclick="window.location.href='<?= $escaper->escapeUrl($block->getBackUrl()) ?>'">
+            <span><?= $escaper->escapeHtml(__('Back to Submissions')) ?></span>
+        </button>
+    </div>
+<?php else: ?>
+    <div class="message message-error">
+        <?= $escaper->escapeHtml(__('Submission not found.')) ?>
+    </div>
+<?php endif; ?>
